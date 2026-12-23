@@ -2,7 +2,12 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-export const IS_VERCEL = Boolean(process.env.VERCEL);
+export const IS_VERCEL = Boolean(
+  process.env.VERCEL ||
+    process.env.VERCEL_ENV ||
+    process.env.AWS_LAMBDA_FUNCTION_NAME ||
+    process.cwd().startsWith("/var/task")
+);
 
 /**
  * Returns a writable directory for runtime data files.

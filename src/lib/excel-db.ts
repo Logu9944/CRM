@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import * as XLSX from "xlsx";
-import { resolveWritableDataFile } from "./runtime-paths";
+import { IS_VERCEL, resolveWritableDataFile } from "./runtime-paths";
 import {
   isMongoEnabled,
   mongoDeleteById,
@@ -58,7 +58,7 @@ const NUMBER_FIELDS: Partial<Record<SheetName, string[]>> = {
 
 export function getExcelFilePath(): string {
   const configured = process.env.EXCEL_DB_PATH;
-  if (configured && configured.trim()) {
+  if (!IS_VERCEL && configured && configured.trim()) {
     return path.isAbsolute(configured)
       ? configured
       : path.join(process.cwd(), configured);

@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import * as XLSX from "xlsx";
-import { resolveWritableDataFile } from "./runtime-paths";
+import { IS_VERCEL, resolveWritableDataFile } from "./runtime-paths";
 import { isMongoEnabled, mongoReadCollection, mongoReplaceAll } from "./mongo-store";
 
 export const CALL_SHEET_STATUSES = [
@@ -32,7 +32,7 @@ const SHEET_NAME = "CallSheet";
 
 export function getCallSheetPath(): string {
   const configured = process.env.CALL_SHEET_DB_PATH;
-  if (configured && configured.trim()) {
+  if (!IS_VERCEL && configured && configured.trim()) {
     return path.isAbsolute(configured)
       ? configured
       : path.join(process.cwd(), configured);
