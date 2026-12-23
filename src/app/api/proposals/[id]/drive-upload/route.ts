@@ -5,8 +5,9 @@ import { requireSession } from "@/lib/auth";
 import { findById, readSheet, updateById } from "@/lib/excel-db";
 import type { LeadDoc, ProposalDoc } from "@/lib/types";
 import { logAudit } from "@/lib/audit";
+import { getProposalUploadsDir, resolveWritableDataFile } from "@/lib/runtime-paths";
 
-const UPLOAD_DIR = path.join(process.cwd(), "data", "uploads", "proposals");
+const UPLOAD_DIR = getProposalUploadsDir();
 
 function sanitizeFileName(name: string): string {
   return name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 120);
@@ -14,7 +15,7 @@ function sanitizeFileName(name: string): string {
 
 function getDriveConfigFolderId(): string {
   try {
-    const cfgPath = path.join(process.cwd(), "data", "drive_config.json");
+    const cfgPath = resolveWritableDataFile("drive_config.json");
     if (fs.existsSync(cfgPath)) {
       const cfg = JSON.parse(fs.readFileSync(cfgPath, "utf8"));
       if (cfg?.workspaceFolderId) return String(cfg.workspaceFolderId);

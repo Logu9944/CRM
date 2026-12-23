@@ -4,8 +4,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireSession } from "@/lib/auth";
 import { findById } from "@/lib/excel-db";
 import type { ProposalDoc } from "@/lib/types";
+import { getProposalUploadsDir } from "@/lib/runtime-paths";
 
-const UPLOAD_DIR = path.join(process.cwd(), "data", "uploads", "proposals");
+const UPLOAD_DIR = getProposalUploadsDir();
 
 function sanitizeFileName(name: string): string {
   return name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 120);

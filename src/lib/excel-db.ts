@@ -2,6 +2,15 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import * as XLSX from "xlsx";
+import { resolveWritableDataFile } from "./runtime-paths";
+import {
+  isMongoEnabled,
+  mongoDeleteById,
+  mongoFindById,
+  mongoInsertOne,
+  mongoReadCollection,
+  mongoUpdateById,
+} from "./mongo-store";
 
 export const SHEET_NAMES = [
   "AdminUsers",
@@ -54,7 +63,7 @@ export function getExcelFilePath(): string {
       ? configured
       : path.join(process.cwd(), configured);
   }
-  return path.join(process.cwd(), "data", "levroun_saleshub.xlsx");
+  return resolveWritableDataFile("levroun_saleshub.xlsx");
 }
 
 function ensureDir(filePath: string) {
@@ -223,6 +232,9 @@ function deserializeRow<T>(sheet: SheetName, raw: Record<string, unknown>): T {
 export async function readSheet<T = Record<string, unknown>>(
   sheet: SheetName
 ): Promise<T[]> {
+  if (isMongoEnabled()) {
+    return mongoReadCollection<T>(sheet);
+  }
   return withLock(() => {
     const wb = loadWorkbook();
     const ws = wb.Sheets[sheet];
@@ -239,6 +251,17 @@ export async function insertOne<T extends Record<string, unknown>>(
   sheet: SheetName,
   data: Omit<T, "_id" | "createdAt" | "updatedAt"> & { _id?: string; createdAt?: string; updatedAt?: string }
 ): Promise<T> {
+  if (isMongoEnabled()) {
+    const now = new Date().toISOString();
+    const record = {
+      _id: data._id || crypto.randomUUID(),
+      ...data,
+      createdAt: data.createdAt || now,
+      updatedAt: data.updatedAt || now,
+    } as Record<string, unknown> & { _id: string };
+    await mongoInsertOne(sheet, record);
+    return record as T;
+  }
   return withLock(() => {
     const wb = loadWorkbook();
     const ws = wb.Sheets[sheet];
@@ -264,6 +287,9 @@ export async function findById<T = Record<string, unknown>>(
   sheet: SheetName,
   id: string
 ): Promise<T | null> {
+  if (isMongoEnabled()) {
+    return mongoFindById<T>(sheet, id);
+  }
   const rows = await readSheet<T & { _id: string }>(sheet);
   return rows.find((r) => String(r._id) === String(id)) ?? null;
 }
@@ -273,6 +299,9 @@ export async function updateById<T = Record<string, unknown>>(
   id: string,
   patch: Record<string, unknown>
 ): Promise<T | null> {
+  if (isMongoEnabled()) {
+    return mongoUpdateById<T>(sheet, id, patch);
+  }
   return withLock(() => {
     const wb = loadWorkbook();
     const ws = wb.Sheets[sheet];
@@ -304,6 +333,17 @@ export async function updateMany(
   predicate: (row: Record<string, unknown>) => boolean,
   patch: Record<string, unknown>
 ): Promise<number> {
+  if (isMongoEnabled()) {
+    const rows = await mongoReadCollection<Record<string, unknown>>(sheet);
+    let count = 0;
+    for (const row of rows) {
+      if (predicate(row) && row._id) {
+        await mongoUpdateById(sheet, String(row._id), patch);
+        count++;
+      }
+    }
+    return count;
+  }
   return withLock(() => {
     const wb = loadWorkbook();
     const ws = wb.Sheets[sheet];
@@ -331,6 +371,9 @@ export async function updateMany(
 }
 
 export async function deleteById(sheet: SheetName, id: string): Promise<boolean> {
+  if (isMongoEnabled()) {
+    return mongoDeleteById(sheet, id);
+  }
   return withLock(() => {
     const wb = loadWorkbook();
     const ws = wb.Sheets[sheet];

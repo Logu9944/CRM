@@ -3,6 +3,7 @@ import path from "node:path";
 import { NextRequest, NextResponse } from "next/server";
 import { requireSession } from "@/lib/auth";
 import { extractDriveIds, normalizeDriveUrl } from "@/lib/drive-helper";
+import { resolveWritableDataFile } from "@/lib/runtime-paths";
 
 interface DriveConfig {
   workspaceFolderUrl: string;
@@ -12,7 +13,7 @@ interface DriveConfig {
   updatedAt: string;
 }
 
-const CONFIG_PATH = path.join(process.cwd(), "data", "drive_config.json");
+const CONFIG_PATH = resolveWritableDataFile("drive_config.json");
 
 function readConfig(): DriveConfig {
   const defaults: DriveConfig = {

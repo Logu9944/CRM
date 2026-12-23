@@ -2,6 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import * as XLSX from "xlsx";
+import { resolveWritableDataFile } from "./runtime-paths";
+import { isMongoEnabled, mongoReadCollection, mongoReplaceAll } from "./mongo-store";
 
 export const CALL_SHEET_STATUSES = [
   "Not Called",
@@ -35,7 +37,7 @@ export function getCallSheetPath(): string {
       ? configured
       : path.join(process.cwd(), configured);
   }
-  return path.join(process.cwd(), "data", "call_sheet.xlsx");
+  return resolveWritableDataFile("call_sheet.xlsx");
 }
 
 function ensureDir(filePath: string) {
@@ -117,6 +119,22 @@ function toCleanRow(raw: Record<string, unknown>): CallSheetRow {
 }
 
 export async function readCallSheetRows(): Promise<CallSheetRow[]> {
+  if (isMongoEnabled()) {
+    const docs = await mongoReadCollection<Record<string, unknown>>(SHEET_NAME);
+    if (docs.length === 0) {
+      return Array.from({ length: 10 }, () => ({
+        id: crypto.randomUUID(),
+        date: "",
+        name: "",
+        company: "",
+        phone: "",
+        status: "Not Called",
+        notes: "",
+        followUpDate: "",
+      }));
+    }
+    return docs.map(toCleanRow);
+  }
   return withLock(() => {
     const filePath = getCallSheetPath();
     ensureDir(filePath);
@@ -150,6 +168,14 @@ export async function readCallSheetRows(): Promise<CallSheetRow[]> {
 }
 
 export async function writeCallSheetRows(rows: CallSheetRow[]): Promise<CallSheetRow[]> {
+  const cleaned = rows.map((r) => toCleanRow(r as unknown as Record<string, unknown>));
+  if (isMongoEnabled()) {
+    await mongoReplaceAll(
+      SHEET_NAME,
+      cleaned.map((r) => ({ ...r, _id: r.id }))
+    );
+    return cleaned;
+  }
   return withLock(() => {
     const filePath = getCallSheetPath();
     const cleaned = rows.map((r) => toCleanRow(r as unknown as Record<string, unknown>));

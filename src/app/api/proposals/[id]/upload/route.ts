@@ -5,8 +5,9 @@ import { requireSession } from "@/lib/auth";
 import { findById, updateById } from "@/lib/excel-db";
 import type { ProposalDoc } from "@/lib/types";
 import { logAudit } from "@/lib/audit";
+import { getProposalUploadsDir } from "@/lib/runtime-paths";
 
-const UPLOAD_DIR = path.join(process.cwd(), "data", "uploads", "proposals");
+const UPLOAD_DIR = getProposalUploadsDir();
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
 const ALLOWED_EXT = new Set([".pdf", ".doc", ".docx", ".xls", ".xlsx", ".png", ".jpg", ".jpeg"]);
 
